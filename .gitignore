@@ -1,0 +1,57 @@
+# ── Python ──────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+venv/
+.venv/
+env/
+.env
+*.env.local
+
+# ── Node / Frontend ─────────────────────────────────────────
+node_modules/
+dist/
+.vite/
+*.local
+
+# ── ML model weights & caches ───────────────────────────────
+*.pt
+*.pth
+*.onnx
+*.bin
+*.safetensors
+.cache/
+__pycache__/
+
+# ── Docker ──────────────────────────────────────────────────
+.dockerignore
+
+# ── OS ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ─────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── Logs ────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Database ────────────────────────────────────────────────
+*.sqlite
+*.db
+
+# ── Snapshots / uploads ─────────────────────────────────────
+snapshots/
+uploads/
