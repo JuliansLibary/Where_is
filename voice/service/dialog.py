@@ -95,20 +95,18 @@ class DialogManager:
 
         obj = objects[0]
         obj_id = obj.get("id")
-        display_name = obj.get("name") or obj.get("auto_label") or object_name
+        display_name = obj.get("user_name") or obj.get("auto_label") or object_name
 
         # Get last observation
         obs_resp = await self._http.get(
             f"{self.backend_url}/objects/{obj_id}/observations",
-            params={"limit": 1},
+            params={"page_size": 1},
         )
-        if obs_resp.status_code == 200:
-            observations = obs_resp.json()
-        else:
-            observations = []
+        observations_data = obs_resp.json() if obs_resp.status_code == 200 else {}
+        observations = observations_data.get("items", []) if isinstance(observations_data, dict) else []
 
         if observations:
-            obs = observations[0] if isinstance(observations, list) else observations
+            obs = observations[0]
             last_seen_raw = obs.get("timestamp") or obs.get("created_at", "")
             try:
                 dt = datetime.fromisoformat(last_seen_raw.replace("Z", "+00:00"))
@@ -162,12 +160,12 @@ class DialogManager:
 
         obj = objects[0]
         obj_id = obj.get("id")
-        display_name = obj.get("name") or obj.get("auto_label") or object_name
+        display_name = obj.get("user_name") or obj.get("auto_label") or object_name
 
         vis_resp = await self._http.get(f"{self.backend_url}/objects/{obj_id}/visible")
         vis_resp.raise_for_status()
         vis_data = vis_resp.json()
-        is_visible = vis_data.get("visible", False)
+        is_visible = vis_data.get("is_currently_visible", False)
 
         if is_visible:
             response_text = f"Ja, ich sehe {display_name} gerade."

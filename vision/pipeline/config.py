@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # --- Testing ---
     MOCK_MODE: bool = False  # Generate synthetic frames instead of reading RTSP
 
+    # --- Webcam (local device, alternative to RTSP) ---
+    WEBCAM_MODE: bool = False   # Use local webcam instead of RTSP
+    WEBCAM_DEVICE_ID: int = 0   # OpenCV device index (0 = default webcam)
+
     @field_validator("FRAME_SKIP")
     @classmethod
     def frame_skip_positive(cls, v: int) -> int:

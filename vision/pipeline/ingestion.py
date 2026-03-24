@@ -98,14 +98,23 @@ class FrameIngestion:
     the caller always receives the most recent frame without lag.
     """
 
-    def __init__(self, rtsp_url: str, mock_mode: bool = False) -> None:
+    def __init__(
+        self,
+        rtsp_url: str,
+        mock_mode: bool = False,
+        webcam_mode: bool = False,
+        webcam_device_id: int = 0,
+    ) -> None:
         self._rtsp_url = rtsp_url
         self._mock_mode = mock_mode
+        self._webcam_mode = webcam_mode
+        self._webcam_device_id = webcam_device_id
 
         self._lock: Lock = Lock()
         self._latest_frame: Optional[np.ndarray] = None
         self._stop_event: Event = Event()
         self._thread: Optional[Thread] = None
+        self._cap: Optional[cv2.VideoCapture] = None
 
         if mock_mode:
             logger.info("FrameIngestion: running in MOCK mode")
@@ -113,9 +122,11 @@ class FrameIngestion:
                 _MockObject(_FRAME_W, _FRAME_H) for _ in range(_MOCK_NUM_OBJECTS)
             ]
             self._thread = Thread(target=self._mock_loop, daemon=True, name="mock-ingestion")
+        elif webcam_mode:
+            logger.info("FrameIngestion: using local webcam (device {})", webcam_device_id)
+            self._thread = Thread(target=self._webcam_loop, daemon=True, name="webcam-ingestion")
         else:
             logger.info("FrameIngestion: connecting to RTSP stream {}", rtsp_url)
-            self._cap: Optional[cv2.VideoCapture] = None
             self._thread = Thread(target=self._rtsp_loop, daemon=True, name="rtsp-ingestion")
 
         self._thread.start()
@@ -145,6 +156,40 @@ class FrameIngestion:
     # ------------------------------------------------------------------
     # Background loops
     # ------------------------------------------------------------------
+
+    def _webcam_loop(self) -> None:
+        """Capture frames from a local webcam device."""
+        cap = cv2.VideoCapture(self._webcam_device_id)
+        if not cap.isOpened():
+            logger.error(
+                "FrameIngestion: could not open webcam device {}", self._webcam_device_id
+            )
+            return
+
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        logger.info(
+            "FrameIngestion: webcam {} opened ({}x{})",
+            self._webcam_device_id,
+            int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+            int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+        )
+
+        consecutive_failures = 0
+        while not self._stop_event.is_set():
+            ret, frame = cap.read()
+            if not ret or frame is None:
+                consecutive_failures += 1
+                if consecutive_failures >= 30:
+                    logger.error("FrameIngestion: webcam read failed 30 times, stopping")
+                    break
+                time.sleep(0.05)
+                continue
+            consecutive_failures = 0
+            with self._lock:
+                self._latest_frame = frame
+
+        cap.release()
+        logger.info("FrameIngestion: webcam released")
 
     def _mock_loop(self) -> None:
         """Generate synthetic frames at ~_MOCK_FPS."""

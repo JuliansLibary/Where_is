@@ -183,7 +183,7 @@ class BackendPublisher:
             return None
 
         result = await self._post_with_retry(
-            f"{self._base_url}/observations",
+            f"{self._base_url}/pipeline/detect",
             payload,
         )
 
@@ -210,7 +210,7 @@ class BackendPublisher:
             return None
 
         result = await self._post_with_retry(
-            f"{self._base_url}/observations/batch",
+            f"{self._base_url}/pipeline/detect/batch",
             {"observations": observations},
         )
 
@@ -350,7 +350,7 @@ class BackendPublisher:
             for i in range(0, len(buffered), chunk_size):
                 chunk = buffered[i : i + chunk_size]
                 result = await self._post_with_retry(
-                    f"{self._base_url}/observations/batch",
+                    f"{self._base_url}/pipeline/detect/batch",
                     {"observations": chunk},
                 )
                 if result is None:

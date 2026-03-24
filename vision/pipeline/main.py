@@ -141,6 +141,8 @@ class VisionPipeline:
         self._ingestion = FrameIngestion(
             rtsp_url=self._cfg.RTSP_URL,
             mock_mode=self._cfg.MOCK_MODE,
+            webcam_mode=self._cfg.WEBCAM_MODE,
+            webcam_device_id=self._cfg.WEBCAM_DEVICE_ID,
         )
 
         logger.info("Initialising ObjectDetector …")

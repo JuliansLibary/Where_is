@@ -13,8 +13,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import uuid
 from contextlib import asynccontextmanager
-from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,8 +23,9 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.database import SessionLocal, engine
-from app.models import Base, Category
-from app.routers import cameras, objects, observations, system, voice
+from app.models import Base, Category, Camera
+from app.routers import cameras, objects, observations, system, voice, pipeline
+from app.ws import manager
 
 logger = logging.getLogger(__name__)
 
@@ -41,55 +42,7 @@ DEFAULT_CATEGORIES = [
 ]
 
 
-# ── WebSocket connection manager ──────────────────────────────────────────────
-
-class ConnectionManager:
-    """Manages active WebSocket connections and broadcasts messages."""
-
-    def __init__(self) -> None:
-        self.active_connections: list[WebSocket] = []
-        self._lock = asyncio.Lock()
-
-    async def connect(self, websocket: WebSocket) -> None:
-        await websocket.accept()
-        async with self._lock:
-            self.active_connections.append(websocket)
-        logger.info("WebSocket client connected. Total: %d", len(self.active_connections))
-
-    async def disconnect(self, websocket: WebSocket) -> None:
-        async with self._lock:
-            if websocket in self.active_connections:
-                self.active_connections.remove(websocket)
-        logger.info("WebSocket client disconnected. Total: %d", len(self.active_connections))
-
-    async def broadcast(self, message: dict[str, Any]) -> None:
-        """Send a JSON message to all connected clients. Silently drops failed sends."""
-        if not self.active_connections:
-            return
-
-        payload = json.dumps(message, default=str)
-        dead: list[WebSocket] = []
-
-        async with self._lock:
-            connections = list(self.active_connections)
-
-        for ws in connections:
-            try:
-                await ws.send_text(payload)
-            except Exception:  # noqa: BLE001
-                dead.append(ws)
-
-        if dead:
-            async with self._lock:
-                for ws in dead:
-                    if ws in self.active_connections:
-                        self.active_connections.remove(ws)
-
-    async def send_personal(self, websocket: WebSocket, message: dict[str, Any]) -> None:
-        await websocket.send_text(json.dumps(message, default=str))
-
-
-manager = ConnectionManager()
+# ConnectionManager lives in app.ws to avoid circular imports.
 
 
 # ── Lifespan ──────────────────────────────────────────────────────────────────
@@ -102,15 +55,28 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    # Seed default categories if the table is empty
+    # Seed default categories + default camera
     async with SessionLocal() as db:
         result = await db.execute(select(Category))
-        existing = result.scalars().first()
-        if existing is None:
+        if result.scalars().first() is None:
             for cat_data in DEFAULT_CATEGORIES:
                 db.add(Category(**cat_data))
             await db.commit()
             logger.info("Seeded %d default categories.", len(DEFAULT_CATEGORIES))
+
+        # Ensure the default camera (used by vision pipeline) exists
+        default_cam_id = uuid.UUID("00000000-0000-0000-0000-000000000001")
+        cam_result = await db.execute(select(Camera).where(Camera.id == default_cam_id))
+        if cam_result.scalar_one_or_none() is None:
+            db.add(Camera(
+                id=default_cam_id,
+                name="Hauptkamera",
+                rtsp_url="",
+                room_name="Hauptraum",
+                is_active=True,
+            ))
+            await db.commit()
+            logger.info("Created default camera (ID: %s).", default_cam_id)
 
     logger.info("Where_is backend is ready.")
     yield
@@ -151,6 +117,7 @@ def create_app() -> FastAPI:
     app.include_router(voice.router, prefix=prefix)
     app.include_router(system.router, prefix=prefix)
     app.include_router(cameras.router, prefix=prefix)
+    app.include_router(pipeline.router, prefix=prefix)
 
     # ── Root health check ─────────────────────────────────────────────────────
     @app.get("/", include_in_schema=False)
@@ -210,13 +177,4 @@ def create_app() -> FastAPI:
 app = create_app()
 
 
-# ── Expose broadcast helper for use in routers / services ────────────────────
-
-async def broadcast_observation(observation_data: dict[str, Any]) -> None:
-    """Broadcast a new observation to all WebSocket clients."""
-    await manager.broadcast(
-        {
-            "type": "new_observation",
-            "data": observation_data,
-        }
-    )
+# broadcast_observation lives in app.ws — import from there.
