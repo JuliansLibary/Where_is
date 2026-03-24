@@ -72,9 +72,11 @@ _LIST_PATTERNS = [
 ]
 
 _SYSTEM_PATTERNS = [
-    re.compile(r"\b(wie (?:geht es dir|läuft es|funktionierst du)|hallo|guten (?:morgen|tag|abend))\b", re.I),
-    re.compile(r"\b(status|system|uhrzeit|uhr)\b", re.I),
-    re.compile(r"\b(hello|hi|hey|what time is it|system status)\b", re.I),
+    re.compile(r"\b(wie (?:geht es dir|läuft es|funktionierst du|sp[aä]t)|hallo|guten (?:morgen|tag|abend))\b", re.I),
+    re.compile(r"\b(status|system|uhrzeit|uhr|aktiv|online|bereit)\b", re.I),
+    re.compile(r"\b(hello|hi|hey|what time is it|system status|are you active)\b", re.I),
+    re.compile(r"wie viel uhr", re.I),
+    re.compile(r"bist du (?:aktiv|online|da|bereit)", re.I),
 ]
 
 
