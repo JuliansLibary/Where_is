@@ -1,0 +1,127 @@
+version: "3.9"
+
+services:
+  # ──────────────────────────────────────────────────────────────
+  # PostgreSQL + pgvector
+  # ──────────────────────────────────────────────────────────────
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: whereis-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-whereis}
+      POSTGRES_USER: ${POSTGRES_USER:-whereis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-whereis}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────
+  # Backend API (FastAPI)
+  # ──────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: whereis-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-whereis}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-whereis}
+      SECRET_KEY: ${SECRET_KEY:-super-secret-key-change-in-production}
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173","http://frontend:80"]'
+      SNAPSHOTS_ENABLED: ${SNAPSHOTS_ENABLED:-false}
+      SNAPSHOT_RETENTION_DAYS: ${SNAPSHOT_RETENTION_DAYS:-7}
+    ports:
+      - "8000:8000"
+    volumes:
+      - snapshots:/app/snapshots
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────
+  # Vision Pipeline
+  # ──────────────────────────────────────────────────────────────
+  vision:
+    build:
+      context: ./vision
+      dockerfile: Dockerfile
+    container_name: whereis-vision
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      RTSP_URL: ${RTSP_URL:-rtsp://camera:554/stream}
+      CAMERA_ID: ${CAMERA_ID:-00000000-0000-0000-0000-000000000001}
+      BACKEND_URL: http://backend:8000/api/v1
+      MOCK_MODE: ${MOCK_MODE:-true}
+      DETECTION_CONFIDENCE: ${DETECTION_CONFIDENCE:-0.5}
+      FRAME_SKIP: ${FRAME_SKIP:-2}
+    volumes:
+      - snapshots:/app/snapshots
+    # Uncomment for GPU support:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # ──────────────────────────────────────────────────────────────
+  # Voice Service (Whisper ASR + TTS + Dialog)
+  # ──────────────────────────────────────────────────────────────
+  voice:
+    build:
+      context: ./voice
+      dockerfile: Dockerfile
+    container_name: whereis-voice
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_URL: http://backend:8000/api/v1
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      LANGUAGE: ${LANGUAGE:-de}
+      MOCK_ASR: ${MOCK_ASR:-false}
+    ports:
+      - "8001:8001"
+    volumes:
+      - voice_models:/root/.cache
+
+  # ──────────────────────────────────────────────────────────────
+  # Frontend (React + Nginx)
+  # ──────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: whereis-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - voice
+    ports:
+      - "3000:80"
+
+volumes:
+  db_data:
+  snapshots:
+  voice_models:
+
+networks:
+  default:
+    name: whereis-network
