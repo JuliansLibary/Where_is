@@ -93,7 +93,7 @@ export function useWebSocket() {
           break
         }
         case 'visibility_change': {
-          const { object_id, visible } = msg.payload as { object_id: number; visible: boolean }
+          const { object_id, visible } = msg.payload as { object_id: string; visible: boolean }
           updateObjectVisibility(object_id, visible)
           break
         }

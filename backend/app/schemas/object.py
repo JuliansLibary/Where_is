@@ -66,15 +66,16 @@ class ObjectResponse(BaseModel):
     track_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    # Enriched fields (computed at query time)
+    is_currently_visible: bool = False
+    observation_count: int = 0
+    last_observation: Optional[ObservationBrief] = None
 
 
 class ObjectDetail(ObjectResponse):
-    """Extended response including last observation and embedding count."""
+    """Extended response including embedding count."""
 
-    last_observation: Optional[ObservationBrief] = None
     embedding_count: int = 0
-    observation_count: int = 0
-    is_currently_visible: bool = False
 
 
 class ObjectListResponse(BaseModel):

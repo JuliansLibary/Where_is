@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { de } from 'date-fns/locale'
 import { Package, Search, Eye, EyeOff, X, Clock, Tag, BarChart2 } from 'lucide-react'
-import { getObjects, getObject } from '../api/client'
+import { getObjects, getObject, getObjectObservations } from '../api/client'
 import ObjectCard from '../components/ObjectCard'
 import type { WhereisObject, ObjectDetail } from '../types'
 
@@ -12,7 +12,7 @@ type Filter = 'all' | 'visible' | string  // string = category name
 export default function Inventory() {
   const [activeFilter, setActiveFilter] = useState<Filter>('all')
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const { data: objects = [], isLoading } = useQuery({
     queryKey: ['objects'],
@@ -28,7 +28,7 @@ export default function Inventory() {
   // Apply filters
   const filtered = objects.filter((o: WhereisObject) => {
     const nameMatch = searchQuery
-      ? (o.name || o.auto_label).toLowerCase().includes(searchQuery.toLowerCase())
+      ? (o.user_name || o.auto_label).toLowerCase().includes(searchQuery.toLowerCase())
       : true
     const filterMatch =
       activeFilter === 'all'
@@ -155,10 +155,15 @@ function FilterBtn({ active, onClick, children }: { active: boolean; onClick: ()
   )
 }
 
-function ObjectDetailModal({ objectId, onClose }: { objectId: number; onClose: () => void }) {
+function ObjectDetailModal({ objectId, onClose }: { objectId: string; onClose: () => void }) {
   const { data: obj, isLoading } = useQuery<ObjectDetail>({
     queryKey: ['object', objectId],
     queryFn: () => getObject(objectId),
+  })
+  const { data: observations = [] } = useQuery({
+    queryKey: ['object-observations', objectId],
+    queryFn: () => getObjectObservations(objectId),
+    enabled: !!objectId,
   })
 
   return (
@@ -172,7 +177,7 @@ function ObjectDetailModal({ objectId, onClose }: { objectId: number; onClose: (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
               <div>
-                <h2 style={{ marginBottom: 4 }}>{obj.name || obj.auto_label}</h2>
+                <h2 style={{ marginBottom: 4 }}>{obj.user_name || obj.auto_label}</h2>
                 {obj.category?.name && (
                   <span className="badge badge--accent">
                     <Tag size={10} />
@@ -213,18 +218,18 @@ function ObjectDetailModal({ objectId, onClose }: { objectId: number; onClose: (
               <h3>Erkennungsverlauf</h3>
             </div>
 
-            {obj.observations?.length === 0 ? (
+            {observations.length === 0 ? (
               <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Keine Daten vorhanden</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '300px', overflowY: 'auto' }}>
-                {(obj.observations ?? []).map((obs) => (
+                {observations.map((obs) => (
                   <div key={obs.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderBottom: '1px solid var(--border)', fontSize: '0.8rem' }}>
                     <div>
                       <div style={{ color: 'var(--text)' }}>
-                        {obs.camera_name ?? `Kamera ${obs.camera_id}`}
+                        {obs.camera_id ? `Kamera ${obs.camera_id.slice(0, 8)}…` : 'Unbekannte Kamera'}
                       </div>
                       <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>
-                        Konfidenz: {(obs.confidence * 100).toFixed(1)}%
+                        {obs.confidence != null ? `Konfidenz: ${(obs.confidence * 100).toFixed(1)}%` : ''}
                       </div>
                     </div>
                     <div style={{ color: 'var(--text-dim)', textAlign: 'right' }}>

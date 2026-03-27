@@ -25,7 +25,7 @@ export default function Search() {
   // Filter objects by search query
   const results: WhereisObject[] = query.trim()
     ? objects.filter((o: WhereisObject) =>
-        (o.name || o.auto_label).toLowerCase().includes(query.toLowerCase()) ||
+        (o.user_name || o.auto_label).toLowerCase().includes(query.toLowerCase()) ||
         o.category?.name?.toLowerCase().includes(query.toLowerCase()),
       )
     : []
@@ -285,11 +285,12 @@ function SearchResultRow({
   onClick: () => void
 }) {
   const isVisible = object.is_currently_visible
-  const lastSeen = object.last_seen
-    ? formatDistanceToNow(new Date(object.last_seen), { addSuffix: true, locale: de })
+  const lastSeenTs = object.last_observation?.timestamp ?? object.updated_at
+  const lastSeen = lastSeenTs
+    ? formatDistanceToNow(new Date(lastSeenTs), { addSuffix: true, locale: de })
     : 'unbekannt'
-  const bbox = object.last_observation?.bounding_box
-  const hasPos = bbox && (bbox.world_x != null || bbox.x != null)
+  const obs = object.last_observation
+  const hasPos = obs && (obs.position_x != null || obs.bbox_x != null)
 
   return (
     <button
@@ -303,7 +304,7 @@ function SearchResultRow({
       <div style={{ flex: 1, textAlign: 'left' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: 3 }}>
           <span style={{ fontWeight: 600, color: 'var(--text)' }}>
-            {object.name || object.auto_label}
+            {object.user_name || object.auto_label}
           </span>
           {isVisible ? (
             <span className="badge badge--success"><Eye size={10} />Sichtbar</span>
@@ -316,10 +317,10 @@ function SearchResultRow({
             <Clock size={11} />
             {lastSeen}
           </span>
-          {hasPos && (
+          {hasPos && obs && (
             <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <MapPin size={11} />
-              ({((bbox.world_x ?? bbox.x) as number).toFixed(1)}m, {((bbox.world_y ?? bbox.y) as number).toFixed(1)}m)
+              ({(obs.position_x ?? obs.bbox_x ?? 0).toFixed(1)}m, {(obs.position_y ?? obs.bbox_y ?? 0).toFixed(1)}m)
             </span>
           )}
         </div>

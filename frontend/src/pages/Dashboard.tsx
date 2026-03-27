@@ -3,7 +3,7 @@ import { formatDistanceToNow, format } from 'date-fns'
 import { de } from 'date-fns/locale'
 import { Package, Eye, Activity, Cpu, Clock, Mic } from 'lucide-react'
 import { useAppStore } from '../store'
-import { getObjects, getObservations, getSystemStatus } from '../api/client'
+import { getObjects, getRecentObservations, getSystemStatus } from '../api/client'
 import type { WhereisObject } from '../types'
 
 export default function Dashboard() {
@@ -17,7 +17,7 @@ export default function Dashboard() {
 
   const { data: observations = [] } = useQuery({
     queryKey: ['observations', 'recent'],
-    queryFn: () => getObservations(undefined, 10),
+    queryFn: () => getRecentObservations(3600, 10),
     refetchInterval: 8_000,
   })
 
@@ -47,7 +47,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-card__label">Objekte gesamt</div>
           <div className="stat-card__value" style={{ color: 'var(--accent)' }}>
-            {status?.object_count ?? objects.length}
+            {status?.database?.active_objects ?? objects.length}
           </div>
           <div className="stat-card__sub">in der Datenbank</div>
         </div>
@@ -63,7 +63,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-card__label">Erkennungen heute</div>
           <div className="stat-card__value" style={{ color: 'var(--warning)' }}>
-            {status?.detections_today ?? '—'}
+            {status?.recent_activity?.has_activity_last_5min ? '✓' : '—'}
           </div>
           <div className="stat-card__sub">Detektionen</div>
         </div>
@@ -99,10 +99,10 @@ export default function Dashboard() {
                   <div className="obs-row__dot" />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 500 }}>
-                      Objekt #{obs.object_id}
+                      {obs.object_user_name || obs.object_auto_label || (obs.object_id ? `Objekt ${obs.object_id.slice(0, 8)}…` : 'Unbekannt')}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      Kamera {obs.camera_name ?? obs.camera_id}
+                      {obs.camera_id ? `Kamera ${obs.camera_id.slice(0, 8)}…` : 'Unbekannte Kamera'}
                     </div>
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
@@ -134,7 +134,7 @@ export default function Dashboard() {
                     <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <Package size={13} color="var(--success)" />
                       <span style={{ fontSize: '0.85rem', color: 'var(--text)' }}>
-                        {o.name || o.auto_label}
+                        {o.user_name || o.auto_label}
                       </span>
                       <span className="badge badge--success" style={{ marginLeft: 'auto' }}>Live</span>
                     </div>
@@ -182,10 +182,10 @@ export default function Dashboard() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem 1rem', fontSize: '0.78rem' }}>
                 <div style={{ color: 'var(--text-dim)' }}>Version</div>
                 <div style={{ color: 'var(--text)' }}>{status.version}</div>
-                <div style={{ color: 'var(--text-dim)' }}>DB Größe</div>
-                <div style={{ color: 'var(--text)' }}>{status.db_size_mb.toFixed(1)} MB</div>
+                <div style={{ color: 'var(--text-dim)' }}>Objekte</div>
+                <div style={{ color: 'var(--text)' }}>{status.database?.active_objects ?? '—'}</div>
                 <div style={{ color: 'var(--text-dim)' }}>Kameras</div>
-                <div style={{ color: 'var(--text)' }}>{status.active_cameras}/{status.camera_count} aktiv</div>
+                <div style={{ color: 'var(--text)' }}>{status.cameras?.filter(c => c.is_active).length ?? 0}/{status.cameras?.length ?? 0} aktiv</div>
               </div>
             </div>
           )}

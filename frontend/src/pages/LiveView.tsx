@@ -10,9 +10,11 @@ import type { WhereisObject } from '../types'
 
 const THIRTY_SECONDS = 30_000
 
-function isRecentlySeen(lastSeen?: string): boolean {
-  if (!lastSeen) return false
-  return Date.now() - new Date(lastSeen).getTime() < THIRTY_SECONDS
+function isRecentlySeen(obj: WhereisObject): boolean {
+  if (obj.is_currently_visible) return true
+  const ts = obj.last_observation?.timestamp ?? obj.updated_at
+  if (!ts) return false
+  return Date.now() - new Date(ts).getTime() < THIRTY_SECONDS
 }
 
 export default function LiveView() {
@@ -32,9 +34,9 @@ export default function LiveView() {
     return () => clearInterval(id)
   }, [])
 
-  const visibleNow = objects.filter((o: WhereisObject) => isRecentlySeen(o.last_seen))
+  const visibleNow = objects.filter((o: WhereisObject) => isRecentlySeen(o))
   const totalPositioned = objects.filter(
-    (o: WhereisObject) => o.last_observation?.bounding_box,
+    (o: WhereisObject) => o.last_observation != null,
   ).length
 
   return (
@@ -130,12 +132,12 @@ export default function LiveView() {
               className={`live-obj-btn${selectedObject?.id === obj.id ? ' live-obj-btn--selected' : ''}`}
               onClick={() => setSelectedObject(selectedObject?.id === obj.id ? null : obj)}
             >
-              {isRecentlySeen(obj.last_seen) ? (
+              {isRecentlySeen(obj) ? (
                 <Eye size={13} color="var(--success)" />
               ) : (
                 <EyeOff size={13} color="var(--text-muted)" />
               )}
-              <span>{obj.name || obj.auto_label}</span>
+              <span>{obj.user_name || obj.auto_label}</span>
             </button>
           ))}
         </div>
@@ -181,16 +183,16 @@ function ObjectDetailPanel({
   onClose: () => void
 }) {
   const obs = object.last_observation
-  const bbox = obs?.bounding_box
-  const lastSeen = object.last_seen
-    ? formatDistanceToNow(new Date(object.last_seen), { addSuffix: true, locale: de })
+  const lastSeenTs = obs?.timestamp ?? object.updated_at
+  const lastSeen = lastSeenTs
+    ? formatDistanceToNow(new Date(lastSeenTs), { addSuffix: true, locale: de })
     : 'unbekannt'
 
   return (
     <div className="card animate-scale-in" style={{ position: 'sticky', top: 0 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '1rem' }}>
         <div>
-          <h3>{object.name || object.auto_label}</h3>
+          <h3>{object.user_name || object.auto_label}</h3>
           {object.category?.name && (
             <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: 2 }}>
               {object.category.name}
@@ -223,23 +225,23 @@ function ObjectDetailPanel({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.82rem' }}>
         <DetailRow label="Zuletzt gesehen" value={lastSeen} />
-        <DetailRow label="Kamera" value={obs?.camera_name ?? (obs ? `Kamera ${obs.camera_id}` : '—')} />
-        {bbox && (
-          <>
-            <DetailRow
-              label="Position"
-              value={`(${(bbox.world_x ?? bbox.x ?? 0).toFixed(2)}m, ${(bbox.world_y ?? bbox.y ?? 0).toFixed(2)}m)`}
-            />
-            <DetailRow
-              label="Größe"
-              value={`${bbox.width.toFixed(0)} × ${bbox.height.toFixed(0)} px`}
-            />
-          </>
+        <DetailRow label="Kamera" value={obs?.camera_id ? `Kamera ${obs.camera_id.slice(0, 8)}…` : '—'} />
+        {obs && (obs.position_x != null || obs.bbox_x != null) && (
+          <DetailRow
+            label="Position"
+            value={`(${(obs.position_x ?? obs.bbox_x ?? 0).toFixed(2)}m, ${(obs.position_y ?? obs.bbox_y ?? 0).toFixed(2)}m)`}
+          />
         )}
-        {obs && (
+        {obs && obs.bbox_w != null && obs.bbox_h != null && (
+          <DetailRow
+            label="Größe"
+            value={`${obs.bbox_w.toFixed(0)} × ${obs.bbox_h.toFixed(0)} px`}
+          />
+        )}
+        {obs?.confidence != null && (
           <DetailRow label="Konfidenz" value={`${(obs.confidence * 100).toFixed(1)}%`} />
         )}
-        <DetailRow label="Erkennungen" value={`${object.observation_count}`} />
+        <DetailRow label="Erkennungen" value={`${object.observation_count ?? 0}`} />
       </div>
     </div>
   )

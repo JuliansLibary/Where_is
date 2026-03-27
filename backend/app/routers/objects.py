@@ -55,16 +55,28 @@ async def list_objects(
             limit=page_size,
         )
 
+    enriched = []
+    for obj in objects:
+        is_visible = await object_service.is_currently_visible(db, obj.id)
+        last_obs = await object_service.get_last_observation(db, obj.id)
+        _, obs_total = await object_service.get_object_observations(db, obj.id, skip=0, limit=1)
+        item = ObjectResponse(
+            **{
+                k: v
+                for k, v in ObjectResponse.model_validate(obj).model_dump().items()
+                if k not in ("is_currently_visible", "observation_count", "last_observation")
+            },
+            is_currently_visible=is_visible,
+            observation_count=obs_total,
+            last_observation=ObservationBrief.model_validate(last_obs) if last_obs else None,
+        )
+        enriched.append(item)
+
     if visible_only:
-        visible_objects = []
-        for obj in objects:
-            if await object_service.is_currently_visible(db, obj.id):
-                visible_objects.append(obj)
-        objects = visible_objects
-        # Note: total is not adjusted for visible_only to avoid N+1 on every page
+        enriched = [o for o in enriched if o.is_currently_visible]
 
     return ObjectListResponse(
-        items=[ObjectResponse.model_validate(o) for o in objects],
+        items=enriched,
         total=total,
         page=page,
         page_size=page_size,
@@ -101,7 +113,11 @@ async def get_object(
     _, obs_total = await object_service.get_object_observations(db, obj.id, skip=0, limit=1)
 
     return ObjectDetail(
-        **ObjectResponse.model_validate(obj).model_dump(),
+        **{
+            k: v
+            for k, v in ObjectResponse.model_validate(obj).model_dump().items()
+            if k not in ("is_currently_visible", "observation_count", "last_observation")
+        },
         last_observation=ObservationBrief.model_validate(last_obs) if last_obs else None,
         embedding_count=len(obj.embeddings),
         observation_count=obs_total,

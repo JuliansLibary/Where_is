@@ -22,7 +22,7 @@ interface AppState {
   setLastVoiceResponse: (text: string | null) => void
   setWsConnected: (connected: boolean) => void
   addObservation: (obs: Observation) => void
-  updateObjectVisibility: (objectId: number, visible: boolean) => void
+  updateObjectVisibility: (objectId: string, visible: boolean) => void
 }
 
 export const useAppStore = create<AppState>((set) => ({

@@ -29,13 +29,14 @@ function categoryColor(name?: string): string {
 }
 
 export default function ObjectCard({ object, onClick, compact = false }: Props) {
-  const displayName = object.name || object.auto_label
+  const displayName = object.user_name || object.auto_label
   const catName = object.category?.name
   const color = categoryColor(catName)
   const isVisible = object.is_currently_visible
 
-  const lastSeen = object.last_seen
-    ? formatDistanceToNow(new Date(object.last_seen), { addSuffix: true, locale: de })
+  const lastSeenTs = object.last_observation?.timestamp ?? object.updated_at
+  const lastSeen = lastSeenTs
+    ? formatDistanceToNow(new Date(lastSeenTs), { addSuffix: true, locale: de })
     : 'unbekannt'
 
   return (

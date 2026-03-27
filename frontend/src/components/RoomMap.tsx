@@ -6,7 +6,7 @@ interface Props {
   roomWidth?: number   // meters
   roomHeight?: number  // meters
   onObjectClick?: (obj: WhereisObject) => void
-  selectedObjectId?: number | null
+  selectedObjectId?: string | null
 }
 
 const SVG_W = 580
@@ -33,12 +33,12 @@ export default function RoomMap({
   onObjectClick,
   selectedObjectId,
 }: Props) {
-  const [hovered, setHovered] = useState<number | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
 
   // Filter to objects that have position data
   const positioned = objects.filter((o) => {
-    const bbox = o.last_observation?.bounding_box
-    return bbox && (bbox.world_x != null || bbox.x != null)
+    const obs = o.last_observation
+    return obs && (obs.position_x != null || obs.bbox_x != null)
   })
 
   return (
@@ -103,9 +103,9 @@ export default function RoomMap({
 
         {/* Object dots */}
         {positioned.map((obj) => {
-          const bbox = obj.last_observation!.bounding_box
-          const wx = bbox.world_x ?? bbox.x ?? 0
-          const wy = bbox.world_y ?? bbox.y ?? 0
+          const obs = obj.last_observation!
+          const wx = obs.position_x ?? obs.bbox_x ?? 0
+          const wy = obs.position_y ?? obs.bbox_y ?? 0
           const [sx, sy] = worldToSvg(wx, wy, roomWidth, roomHeight)
 
           const isVisible = obj.is_currently_visible

@@ -1,24 +1,19 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Settings as SettingsIcon, Camera, Mic, Shield, Info, CheckCircle, XCircle } from 'lucide-react'
-import { getCameras, getSystemStatus } from '../api/client'
-import type { Camera as CameraType } from '../types'
-
-interface SettingsState {
-  noSnapshots: boolean
-  deleteAfterDays: string
-  voiceLanguage: string
-  voiceSensitivity: string
-}
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Settings as SettingsIcon, Camera, Mic, Shield, Info, CheckCircle, XCircle, Sliders } from 'lucide-react'
+import { getCameras, getSystemStatus, getSettings, saveSettings, getCalibration, updateCalibration } from '../api/client'
+import type { Camera as CameraType, AppSettings } from '../types'
 
 export default function Settings() {
-  const [s, setS] = useState<SettingsState>({
-    noSnapshots: false,
-    deleteAfterDays: '30',
-    voiceLanguage: 'de',
-    voiceSensitivity: 'medium',
+  const qc = useQueryClient()
+  const [s, setS] = useState<AppSettings>({
+    no_snapshots: false,
+    delete_after_days: '30',
+    voice_language: 'de',
+    voice_sensitivity: 'medium',
   })
-  const [saved, setSaved] = useState(false)
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [calibrationCameraId, setCalibrationCameraId] = useState<string | null>(null)
 
   const { data: cameras = [] } = useQuery({
     queryKey: ['cameras'],
@@ -32,13 +27,28 @@ export default function Settings() {
     refetchInterval: 30_000,
   })
 
-  function toggle(key: keyof SettingsState) {
+  useQuery({
+    queryKey: ['settings'],
+    queryFn: getSettings,
+    onSuccess: (data: AppSettings) => {
+      if (!settingsLoaded) {
+        setS(data)
+        setSettingsLoaded(true)
+      }
+    },
+  } as Parameters<typeof useQuery>[0])
+
+  const saveMutation = useMutation({
+    mutationFn: saveSettings,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }),
+  })
+
+  function toggle(key: keyof AppSettings) {
     setS((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
   function handleSave() {
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2500)
+    saveMutation.mutate(s)
   }
 
   return (
@@ -48,8 +58,8 @@ export default function Settings() {
           <SettingsIcon size={20} color="var(--accent)" />
           <h2>Einstellungen</h2>
         </div>
-        <button className="btn btn--primary" onClick={handleSave}>
-          {saved ? <><CheckCircle size={14} /> Gespeichert</> : 'Speichern'}
+        <button className="btn btn--primary" onClick={handleSave} disabled={saveMutation.isPending}>
+          {saveMutation.isSuccess ? <><CheckCircle size={14} /> Gespeichert</> : saveMutation.isPending ? 'Speichert…' : 'Speichern'}
         </button>
       </div>
 
@@ -71,8 +81,8 @@ export default function Settings() {
             <label className="toggle">
               <input
                 type="checkbox"
-                checked={s.noSnapshots}
-                onChange={() => toggle('noSnapshots')}
+                checked={s.no_snapshots}
+                onChange={() => toggle('no_snapshots')}
               />
               <span className="toggle-slider" />
             </label>
@@ -88,8 +98,8 @@ export default function Settings() {
             <select
               className="input select"
               style={{ width: '120px', flexShrink: 0 }}
-              value={s.deleteAfterDays}
-              onChange={(e) => setS((prev) => ({ ...prev, deleteAfterDays: e.target.value }))}
+              value={s.delete_after_days}
+              onChange={(e) => setS((prev) => ({ ...prev, delete_after_days: e.target.value }))}
             >
               <option value="7">7 Tagen</option>
               <option value="14">14 Tagen</option>
@@ -115,8 +125,8 @@ export default function Settings() {
             <select
               className="input select"
               style={{ width: '130px', flexShrink: 0 }}
-              value={s.voiceLanguage}
-              onChange={(e) => setS((prev) => ({ ...prev, voiceLanguage: e.target.value }))}
+              value={s.voice_language}
+              onChange={(e) => setS((prev) => ({ ...prev, voice_language: e.target.value }))}
             >
               <option value="de">Deutsch</option>
               <option value="en">English</option>
@@ -133,8 +143,8 @@ export default function Settings() {
             <select
               className="input select"
               style={{ width: '130px', flexShrink: 0 }}
-              value={s.voiceSensitivity}
-              onChange={(e) => setS((prev) => ({ ...prev, voiceSensitivity: e.target.value }))}
+              value={s.voice_sensitivity}
+              onChange={(e) => setS((prev) => ({ ...prev, voice_sensitivity: e.target.value }))}
             >
               <option value="low">Niedrig</option>
               <option value="medium">Mittel</option>
@@ -169,19 +179,21 @@ export default function Settings() {
                       <div style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text)' }}>
                         {cam.name}
                       </div>
-                      {cam.location_description && (
+                      {cam.room_name && (
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          {cam.location_description}
+                          {cam.room_name}
                         </div>
                       )}
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    {cam.resolution_w && cam.resolution_h && (
-                      <div>{cam.resolution_w}×{cam.resolution_h}</div>
-                    )}
-                    {cam.fps && <div>{cam.fps} fps</div>}
-                  </div>
+                  <button
+                    className="btn btn--ghost"
+                    style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}
+                    onClick={() => setCalibrationCameraId(cam.id)}
+                  >
+                    <Sliders size={12} />
+                    Kalibrieren
+                  </button>
                 </div>
               ))}
             </div>
@@ -197,23 +209,30 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.82rem' }}>
             <InfoRow label="Version" value={status?.version ?? '—'} />
-            <InfoRow label="Datenbank" value={status ? `${status.db_size_mb.toFixed(2)} MB` : '—'} />
-            <InfoRow label="Objekte" value={status ? `${status.object_count}` : '—'} />
-            <InfoRow label="Erkennungen gesamt" value={status ? `${status.observation_count}` : '—'} />
-            <InfoRow label="Kameras (aktiv)" value={status ? `${status.active_cameras} / ${status.camera_count}` : '—'} />
+            <InfoRow label="Status" value={status?.status ?? '—'} />
+            <InfoRow label="Objekte (aktiv)" value={status ? `${status.database.active_objects}` : '—'} />
+            <InfoRow label="Kameras (aktiv)" value={status ? `${status.cameras.filter(c => c.is_active).length} / ${status.cameras.length}` : '—'} />
             <InfoRow
-              label="Laufzeit"
-              value={status ? formatUptime(status.uptime_seconds) : '—'}
+              label="Aktivität (5 min)"
+              value={status ? (status.recent_activity.has_activity_last_5min ? 'Ja' : 'Nein') : '—'}
             />
-            {status?.last_detection_at && (
+            {status?.timestamp && (
               <InfoRow
-                label="Letzte Erkennung"
-                value={new Date(status.last_detection_at).toLocaleString('de-DE')}
+                label="Zuletzt geprüft"
+                value={new Date(status.timestamp).toLocaleTimeString('de-DE')}
               />
             )}
           </div>
         </section>
       </div>
+
+      {calibrationCameraId && (
+        <CalibrationModal
+          cameraId={calibrationCameraId}
+          cameraName={cameras.find(c => c.id === calibrationCameraId)?.name ?? calibrationCameraId}
+          onClose={() => setCalibrationCameraId(null)}
+        />
+      )}
 
       <style>{`
         .settings-section {
@@ -277,11 +296,110 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-function formatUptime(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  if (h > 0) return `${h}h ${m}m`
-  if (m > 0) return `${m}m ${s}s`
-  return `${s}s`
+function CalibrationModal({
+  cameraId,
+  cameraName,
+  onClose,
+}: {
+  cameraId: string
+  cameraName: string
+  onClose: () => void
+}) {
+  const [roomWidth, setRoomWidth] = useState('8')
+  const [roomHeight, setRoomHeight] = useState('6')
+  const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const { data: existing } = useQuery({
+    queryKey: ['calibration', cameraId],
+    queryFn: () => getCalibration(cameraId),
+  }) as { data: Record<string, unknown> | undefined }
+
+  async function handleSave() {
+    setLoading(true)
+    setError(null)
+    try {
+      await updateCalibration(cameraId, {
+        room_width_m: parseFloat(roomWidth),
+        room_height_m: parseFloat(roomHeight),
+      })
+      setSaved(true)
+      setTimeout(onClose, 1200)
+    } catch {
+      setError('Fehler beim Speichern der Kalibrierung.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" style={{ maxWidth: 480 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Sliders size={18} color="var(--accent)" />
+            <h3>Kalibrierung: {cameraName}</h3>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-dim)' }}>
+            ✕
+          </button>
+        </div>
+
+        {existing?.is_calibrated && (
+          <div className="badge badge--success" style={{ marginBottom: '1rem', display: 'inline-flex' }}>
+            <CheckCircle size={12} />
+            Bereits kalibriert
+          </div>
+        )}
+
+        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.25rem', lineHeight: 1.5 }}>
+          Gib die realen Raummaße (in Metern) ein. Diese werden für die Homographie-Berechnung benötigt,
+          um Kamera-Pixelkoordinaten in Raumpositionen umzurechnen.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+          <div>
+            <label style={{ fontSize: '0.82rem', color: 'var(--text-dim)', display: 'block', marginBottom: 4 }}>
+              Raumbreite (m)
+            </label>
+            <input
+              className="input"
+              type="number"
+              min="1"
+              max="50"
+              step="0.5"
+              value={roomWidth}
+              onChange={(e) => setRoomWidth(e.target.value)}
+            />
+          </div>
+          <div>
+            <label style={{ fontSize: '0.82rem', color: 'var(--text-dim)', display: 'block', marginBottom: 4 }}>
+              Raumtiefe (m)
+            </label>
+            <input
+              className="input"
+              type="number"
+              min="1"
+              max="50"
+              step="0.5"
+              value={roomHeight}
+              onChange={(e) => setRoomHeight(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {error && (
+          <div style={{ color: 'var(--danger)', fontSize: '0.82rem', marginBottom: '0.75rem' }}>{error}</div>
+        )}
+
+        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+          <button className="btn btn--ghost" onClick={onClose}>Abbrechen</button>
+          <button className="btn btn--primary" onClick={handleSave} disabled={loading}>
+            {saved ? <><CheckCircle size={14} /> Gespeichert</> : loading ? 'Speichert…' : 'Kalibrierung speichern'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }

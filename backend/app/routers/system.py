@@ -6,9 +6,13 @@ Health checks, statistics, and overall platform status.
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import select, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +22,59 @@ from app.models import Object, ObjectObservation, Camera, VoiceCommandLog, Categ
 from app.services.object_service import get_recent_observations
 
 router = APIRouter(prefix="/system", tags=["system"])
+
+# ---------------------------------------------------------------------------
+# Settings persistence (stored as a JSON file under /data/settings.json)
+# Falls back to /tmp/where_is_settings.json when /data is not writable.
+# ---------------------------------------------------------------------------
+
+_SETTINGS_PATHS = ["/data/settings.json", "/tmp/where_is_settings.json"]
+
+_DEFAULT_APP_SETTINGS: dict[str, Any] = {
+    "no_snapshots": False,
+    "delete_after_days": "30",
+    "voice_language": "de",
+    "voice_sensitivity": "medium",
+}
+
+
+def _settings_path() -> str:
+    for p in _SETTINGS_PATHS:
+        try:
+            parent = os.path.dirname(p)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            # Test writability
+            with open(p, "a"):
+                pass
+            return p
+        except OSError:
+            continue
+    return _SETTINGS_PATHS[-1]
+
+
+def _load_settings() -> dict[str, Any]:
+    path = _settings_path()
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        # Merge with defaults to handle new keys
+        return {**_DEFAULT_APP_SETTINGS, **data}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return dict(_DEFAULT_APP_SETTINGS)
+
+
+def _save_settings(data: dict[str, Any]) -> None:
+    path = _settings_path()
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+
+
+class AppSettingsSchema(BaseModel):
+    no_snapshots: bool = False
+    delete_after_days: str = "30"
+    voice_language: str = "de"
+    voice_sensitivity: str = "medium"
 
 
 @router.get("/status", response_model=dict)
@@ -171,3 +228,18 @@ async def get_system_stats(
             "success_rate": round(success_voice / total_voice, 3) if total_voice else 0.0,
         },
     }
+
+
+# ── App settings ──────────────────────────────────────────────────────────────
+
+@router.get("/settings", response_model=AppSettingsSchema)
+async def get_app_settings() -> AppSettingsSchema:
+    """Return persisted user-configurable settings."""
+    return AppSettingsSchema(**_load_settings())
+
+
+@router.put("/settings", response_model=AppSettingsSchema)
+async def update_app_settings(body: AppSettingsSchema) -> AppSettingsSchema:
+    """Persist user-configurable settings."""
+    _save_settings(body.model_dump())
+    return body

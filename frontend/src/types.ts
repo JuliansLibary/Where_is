@@ -9,61 +9,70 @@ export interface Category {
   color?: string
 }
 
-export interface BoundingBox {
-  x: number
-  y: number
-  width: number
-  height: number
-  /** Estimated real-world X position in meters */
-  world_x?: number
-  /** Estimated real-world Y position in meters */
-  world_y?: number
+export interface ObservationBrief {
+  id: string
+  timestamp: string
+  position_x?: number | null
+  position_y?: number | null
+  bbox_x?: number | null
+  bbox_y?: number | null
+  bbox_w?: number | null
+  bbox_h?: number | null
+  confidence?: number | null
+  camera_id?: string | null
+  snapshot_path?: string | null
 }
 
 export interface Observation {
-  id: number
-  object_id: number
-  camera_id: number
-  camera_name?: string
+  id: string
+  object_id: string
   timestamp: string
-  confidence: number
-  bounding_box: BoundingBox
-  snapshot_path?: string
-  is_visible: boolean
+  position_x?: number | null
+  position_y?: number | null
+  bbox_x?: number | null
+  bbox_y?: number | null
+  bbox_w?: number | null
+  bbox_h?: number | null
+  confidence?: number | null
+  camera_id?: string | null
+  snapshot_path?: string | null
 }
 
 export interface WhereisObject {
-  id: number
-  name: string | null
-  auto_label: string
-  category_id?: number
-  category?: Category
+  id: string
+  /** User-given name */
+  user_name: string | null
+  /** Detected class label from the vision model */
+  auto_label: string | null
+  category_id?: number | null
+  category?: Category | null
+  is_active: boolean
+  track_id?: string | null
   created_at: string
   updated_at: string
-  last_seen?: string
-  is_currently_visible: boolean
-  observation_count: number
-  last_observation?: Observation
+  // Fields from ObjectDetail (present when fetching a single object)
+  last_observation?: ObservationBrief | null
+  embedding_count?: number
+  observation_count?: number
+  is_currently_visible?: boolean
 }
 
 export interface ObjectDetail extends WhereisObject {
-  observations: Observation[]
+  observations?: Observation[]
 }
 
 export interface Camera {
-  id: number
+  id: string
   name: string
-  url?: string
+  rtsp_url?: string | null
+  room_name?: string | null
+  calibration_params?: Record<string, unknown> | null
   is_active: boolean
-  last_frame_at?: string
-  resolution_w?: number
-  resolution_h?: number
-  fps?: number
-  location_description?: string
+  created_at: string
 }
 
 export interface VoiceCommand {
-  id: number
+  id: string
   text: string
   intent: string
   response_text: string
@@ -80,15 +89,23 @@ export interface VoiceCommandResponse {
 }
 
 export interface SystemStatus {
+  status: string
+  timestamp: string
   version: string
-  uptime_seconds: number
-  object_count: number
-  observation_count: number
-  camera_count: number
-  active_cameras: number
-  db_size_mb: number
-  last_detection_at?: string
-  detections_today: number
+  database: {
+    healthy: boolean
+    total_objects: number
+    active_objects: number
+  }
+  cameras: Array<{ id: string; name: string; room: string | null; is_active: boolean }>
+  recent_activity: { has_activity_last_5min: boolean }
+}
+
+export interface AppSettings {
+  no_snapshots: boolean
+  delete_after_days: string
+  voice_language: string
+  voice_sensitivity: string
 }
 
 export interface PaginatedResponse<T> {

@@ -7,6 +7,7 @@ import type {
   VoiceCommandResponse,
   SystemStatus,
   ObjectFilters,
+  AppSettings,
 } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -39,17 +40,17 @@ export async function getObjects(filters?: ObjectFilters): Promise<WhereisObject
   if (filters?.page != null) params.page = filters.page
   if (filters?.page_size != null) params.page_size = filters.page_size
 
-  const { data } = await apiClient.get<WhereisObject[]>('/objects', { params })
-  return data
+  const { data } = await apiClient.get<{ items: WhereisObject[]; total: number }>('/objects', { params })
+  return data.items
 }
 
-export async function getObject(id: number): Promise<ObjectDetail> {
+export async function getObject(id: string): Promise<ObjectDetail> {
   const { data } = await apiClient.get<ObjectDetail>(`/objects/${id}`)
   return data
 }
 
-export async function nameObject(id: number, name: string): Promise<WhereisObject> {
-  const { data } = await apiClient.patch<WhereisObject>(`/objects/${id}`, { name })
+export async function nameObject(id: string, name: string): Promise<WhereisObject> {
+  const { data } = await apiClient.post<WhereisObject>(`/objects/${id}/name`, { user_name: name })
   return data
 }
 
@@ -57,11 +58,26 @@ export async function nameObject(id: number, name: string): Promise<WhereisObjec
 // Observations
 // ---------------------------------------------------------------------------
 
-export async function getObservations(objectId?: number, limit = 50): Promise<Observation[]> {
-  const params: Record<string, unknown> = { limit }
-  if (objectId != null) params.object_id = objectId
-  const { data } = await apiClient.get<Observation[]>('/observations', { params })
-  return data
+export interface ObservationWithObject extends Observation {
+  object_user_name?: string | null
+  object_auto_label?: string | null
+  object_is_active?: boolean
+}
+
+export async function getRecentObservations(sinceSeconds = 300, limit = 50): Promise<ObservationWithObject[]> {
+  const { data } = await apiClient.get<{ items: ObservationWithObject[]; total: number; since_seconds: number }>(
+    '/observations/recent',
+    { params: { since_seconds: sinceSeconds, limit } },
+  )
+  return data.items
+}
+
+export async function getObjectObservations(objectId: string, page = 1, pageSize = 50): Promise<Observation[]> {
+  const { data } = await apiClient.get<{ items: Observation[]; total: number }>(
+    `/objects/${objectId}/observations`,
+    { params: { page, page_size: pageSize } },
+  )
+  return data.items
 }
 
 // ---------------------------------------------------------------------------
@@ -87,11 +103,41 @@ export async function sendVoiceAudio(audioBlob: Blob): Promise<VoiceCommandRespo
 // ---------------------------------------------------------------------------
 
 export async function getSystemStatus(): Promise<SystemStatus> {
-  const { data } = await apiClient.get<SystemStatus>('/status')
+  const { data } = await apiClient.get<SystemStatus>('/system/status')
   return data
 }
 
 export async function getCameras(): Promise<Camera[]> {
-  const { data } = await apiClient.get<Camera[]>('/cameras')
+  const { data } = await apiClient.get<{ items: Camera[]; total: number }>('/cameras')
+  return data.items
+}
+
+export async function getCalibration(cameraId: string): Promise<Record<string, unknown>> {
+  const { data } = await apiClient.get<Record<string, unknown>>(`/cameras/${cameraId}/calibration`)
+  return data
+}
+
+export async function updateCalibration(
+  cameraId: string,
+  calibrationParams: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const { data } = await apiClient.put<Record<string, unknown>>(
+    `/cameras/${cameraId}/calibration`,
+    { calibration_params: calibrationParams },
+  )
+  return data
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+export async function getSettings(): Promise<AppSettings> {
+  const { data } = await apiClient.get<AppSettings>('/system/settings')
+  return data
+}
+
+export async function saveSettings(settings: AppSettings): Promise<AppSettings> {
+  const { data } = await apiClient.put<AppSettings>('/system/settings', settings)
   return data
 }
