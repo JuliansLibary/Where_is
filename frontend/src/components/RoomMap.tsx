@@ -111,7 +111,7 @@ export default function RoomMap({
           const isVisible = obj.is_currently_visible
           const isSelected = obj.id === selectedObjectId
           const isHovered = obj.id === hovered
-          const displayName = obj.name || obj.auto_label
+          const displayName = obj.user_name || obj.auto_label
 
           const dotColor = isVisible ? 'var(--success)' : 'var(--accent)'
           const dotR = isSelected ? 10 : isHovered ? 8 : 6
