@@ -28,7 +28,7 @@ export default function Inventory() {
   // Apply filters
   const filtered = objects.filter((o: WhereisObject) => {
     const nameMatch = searchQuery
-      ? (o.user_name || o.auto_label).toLowerCase().includes(searchQuery.toLowerCase())
+      ? (o.user_name || o.auto_label || '').toLowerCase().includes(searchQuery.toLowerCase())
       : true
     const filterMatch =
       activeFilter === 'all'

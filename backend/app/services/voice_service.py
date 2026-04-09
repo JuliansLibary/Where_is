@@ -167,8 +167,8 @@ async def _handle_find_object(
     obj = await object_service.find_object_by_name(db, object_name)
     if obj is None:
         return (
-            f"Ich kenne leider kein Objekt namens „{object_name}". "
-            "Möchtest du es zu meiner Datenbank hinzufügen?",
+            f'Ich kenne leider kein Objekt namens \u201e{object_name}\u201c. '
+            'Möchtest du es zu meiner Datenbank hinzufügen?',
             {"found": False, "object_name": object_name},
         )
 
@@ -177,7 +177,7 @@ async def _handle_find_object(
 
     if last_obs is None:
         return (
-            f"Ich habe „{display_name}" registriert, aber bisher noch nie gesehen.",
+            f'Ich habe \u201e{display_name}\u201c registriert, aber bisher noch nie gesehen.',
             {"found": True, "object_id": str(obj.id), "has_observation": False},
         )
 
@@ -202,7 +202,7 @@ async def _handle_find_object(
     visibility_text = "Es ist gerade sichtbar." if is_visible else ""
 
     response = (
-        f"„{display_name}" wurde zuletzt {time_text} gesehen. "
+        f'\u201e{display_name}\u201c wurde zuletzt {time_text} gesehen. '
         f"{pos_text}{visibility_text}"
     ).strip()
 
@@ -229,7 +229,7 @@ async def _handle_check_visible(
     obj = await object_service.find_object_by_name(db, object_name)
     if obj is None:
         return (
-            f"Ich kenne leider kein Objekt namens „{object_name}".",
+            f'Ich kenne leider kein Objekt namens \u201e{object_name}\u201c.',
             {"found": False},
         )
 
@@ -237,9 +237,9 @@ async def _handle_check_visible(
     is_visible = await object_service.is_currently_visible(db, obj.id)
 
     if is_visible:
-        response = f"Ja, „{display_name}" ist gerade im Bild zu sehen."
+        response = f'Ja, \u201e{display_name}\u201c ist gerade im Bild zu sehen.'
     else:
-        response = f"Nein, „{display_name}" ist momentan nicht sichtbar."
+        response = f'Nein, \u201e{display_name}\u201c ist momentan nicht sichtbar.'
 
     return response, {
         "found": True,
@@ -262,7 +262,7 @@ async def _handle_list_objects(
         name = obj.user_name or obj.auto_label or str(obj.id)[:8]
         names.append(name)
 
-    name_list = ", ".join(f"„{n}"" for n in names[:10])
+    name_list = ', '.join(f'\u201e{n}\u201c' for n in names[:10])
     more = f" und {total - 10} weitere" if total > 10 else ""
     response = f"Ich verfolge {total} Objekt{'e' if total != 1 else ''}: {name_list}{more}."
 
@@ -295,12 +295,12 @@ async def _handle_add_object(
     if existing:
         display_name = existing.user_name or existing.auto_label or str(existing.id)
         return (
-            f"„{display_name}" ist bereits in meiner Datenbank vorhanden.",
+            f'\u201e{display_name}\u201c ist bereits in meiner Datenbank vorhanden.',
             {"already_exists": True, "object_id": str(existing.id)},
         )
 
     return (
-        f"Um „{object_name}" hinzuzufügen, halte es bitte in die Kamera. "
+        f'Um \u201e{object_name}\u201c hinzuzufügen, halte es bitte in die Kamera. '
         "Ich werde es dann automatisch erfassen und speichern.",
         {"object_name": object_name, "action_required": "show_to_camera"},
     )
@@ -362,9 +362,9 @@ async def process_command(
 
         else:
             response_text = (
-                "Das habe ich leider nicht verstanden. "
-                "Du kannst mich zum Beispiel fragen: „Wo sind meine Schlüssel?" "
-                "oder „Was trackst du gerade?""
+                'Das habe ich leider nicht verstanden. '
+                'Du kannst mich zum Beispiel fragen: \u201eWo sind meine Schl\u00fcssel?\u201c '
+                'oder \u201eWas trackst du gerade?\u201c'
             )
             data = {}
 

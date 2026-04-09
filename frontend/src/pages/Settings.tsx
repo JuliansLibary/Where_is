@@ -347,7 +347,7 @@ function CalibrationModal({
           </button>
         </div>
 
-        {existing?.is_calibrated && (
+        {!!(existing as Record<string, unknown>)?.is_calibrated && (
           <div className="badge badge--success" style={{ marginBottom: '1rem', display: 'inline-flex' }}>
             <CheckCircle size={12} />
             Bereits kalibriert

@@ -23,7 +23,8 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.database import SessionLocal, engine
-from app.models import Base, Category
+from app.database import Base
+from app.models import Category
 from app.routers import cameras, objects, observations, system, voice
 
 logger = logging.getLogger(__name__)

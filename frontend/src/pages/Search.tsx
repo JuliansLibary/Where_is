@@ -25,7 +25,7 @@ export default function Search() {
   // Filter objects by search query
   const results: WhereisObject[] = query.trim()
     ? objects.filter((o: WhereisObject) =>
-        (o.user_name || o.auto_label).toLowerCase().includes(query.toLowerCase()) ||
+        (o.user_name || o.auto_label || '').toLowerCase().includes(query.toLowerCase()) ||
         o.category?.name?.toLowerCase().includes(query.toLowerCase()),
       )
     : []

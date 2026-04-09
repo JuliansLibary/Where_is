@@ -115,7 +115,7 @@ async def update_camera(
 
 # ── Delete (soft) ─────────────────────────────────────────────────────────────
 
-@router.delete("/{camera_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{camera_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_camera(
     camera_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
