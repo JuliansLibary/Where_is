@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Settings as SettingsIcon, Camera, Mic, Shield, Info, CheckCircle, XCircle, Sliders } from 'lucide-react'
 import { getCameras, getSystemStatus, getSettings, saveSettings, getCalibration, updateCalibration } from '../api/client'
@@ -27,16 +27,17 @@ export default function Settings() {
     refetchInterval: 30_000,
   })
 
-  useQuery({
+  const { data: settingsData } = useQuery({
     queryKey: ['settings'],
     queryFn: getSettings,
-    onSuccess: (data: AppSettings) => {
-      if (!settingsLoaded) {
-        setS(data)
-        setSettingsLoaded(true)
-      }
-    },
-  } as Parameters<typeof useQuery>[0])
+  })
+
+  useEffect(() => {
+    if (settingsData && !settingsLoaded) {
+      setS(settingsData)
+      setSettingsLoaded(true)
+    }
+  }, [settingsData, settingsLoaded])
 
   const saveMutation = useMutation({
     mutationFn: saveSettings,

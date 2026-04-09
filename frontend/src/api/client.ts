@@ -85,15 +85,19 @@ export async function getObjectObservations(objectId: string, page = 1, pageSize
 // ---------------------------------------------------------------------------
 
 export async function sendVoiceCommand(text: string): Promise<VoiceCommandResponse> {
-  const { data } = await axios.post<VoiceCommandResponse>('/voice/command/text', { text })
+  const { data } = await apiClient.post<VoiceCommandResponse>('/voice/command', { text })
   return data
 }
 
 export async function sendVoiceAudio(audioBlob: Blob): Promise<VoiceCommandResponse> {
-  const form = new FormData()
-  form.append('file', audioBlob, 'audio.webm')
-  const { data } = await axios.post<VoiceCommandResponse>('/voice/command/audio', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+  const arrayBuffer = await audioBlob.arrayBuffer()
+  const bytes = new Uint8Array(arrayBuffer)
+  let binary = ''
+  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i])
+  const audio_base64 = btoa(binary)
+  const { data } = await apiClient.post<VoiceCommandResponse>('/voice/command', {
+    text: '(Sprachnachricht)',
+    audio_base64,
   })
   return data
 }
