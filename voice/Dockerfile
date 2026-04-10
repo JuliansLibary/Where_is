@@ -12,7 +12,8 @@ WORKDIR /app
 
 # Copy and install Python requirements first (layer cache)
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
+RUN pip install --no-cache-dir setuptools && \
+    pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy service source
